@@ -1,0 +1,17 @@
+# 개인 대화 데이터 보호 (카카오톡 대화 CSV 유출 방지)
+*.csv
+
+# Python 가상환경 및 캐시
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Node.js 의존성 및 빌드 산출물
+node_modules/
+web/node_modules/
+web/dist/
+*.tsbuildinfo
+
+# OS 시스템 파일
+.DS_Store
