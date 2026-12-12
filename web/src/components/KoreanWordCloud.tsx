@@ -1,15 +1,22 @@
 import { useEffect, useRef } from 'react'
 import type { WordItem } from '@/lib/kakaoAnalytics'
 
-const CLOUD_COLORS = [
-  '#60A5FA',
-  '#FBBF24',
-  '#34D399',
-  '#A78BFA',
-  '#FB7185',
-  '#22D3EE',
-  '#F472B6',
-  '#818CF8',
+const LIGHT_TONES = [
+  '#111113',
+  '#1E3A5F',
+  '#334155',
+  '#475569',
+  '#64748B',
+  '#71717A',
+]
+
+const DARK_TONES = [
+  '#F4F4F5',
+  '#CBD5E1',
+  '#93ACC5',
+  '#A1A1AA',
+  '#71717A',
+  '#64748B',
 ]
 
 interface PlacedBox {
@@ -19,7 +26,13 @@ interface PlacedBox {
   y2: number
 }
 
-export function KoreanWordCloud({ items }: { items: WordItem[] }) {
+export function KoreanWordCloud({
+  items,
+  darkMode = false,
+}: {
+  items: WordItem[]
+  darkMode?: boolean
+}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
   useEffect(() => {
@@ -41,6 +54,7 @@ export function KoreanWordCloud({ items }: { items: WordItem[] }) {
     const maxCount = items[0]?.count ?? 1
     const minCount = items[items.length - 1]?.count ?? 1
     const span = Math.max(1, maxCount - minCount)
+    const palette = darkMode ? DARK_TONES : LIGHT_TONES
 
     const placed: PlacedBox[] = []
     const cx = width / 2
@@ -50,15 +64,14 @@ export function KoreanWordCloud({ items }: { items: WordItem[] }) {
 
     items.slice(0, 85).forEach((item, idx) => {
       const ratio = Math.pow((item.count - minCount) / span, 0.58)
-      const fontSize = Math.round(14 + ratio * 42)
-      const weight = idx < 8 ? 800 : idx < 25 ? 700 : 600
+      const fontSize = Math.round(14 + ratio * 40)
+      const weight = idx < 6 ? 700 : idx < 22 ? 600 : 500
       ctx.font = `${weight} ${fontSize}px ${fontFamily}`
 
       const metrics = ctx.measureText(item.word)
       const w = metrics.width + 10
       const h = fontSize * 1.16
 
-      // Archimedean spiral placement without collisions
       const seedAngle = (idx * 2.39996) % (Math.PI * 2)
       for (let step = 0; step < 520; step++) {
         const radius = 2.6 * Math.sqrt(step) * 3.1
@@ -87,17 +100,17 @@ export function KoreanWordCloud({ items }: { items: WordItem[] }) {
 
         if (!collides) {
           placed.push(box)
-          ctx.fillStyle = CLOUD_COLORS[idx % CLOUD_COLORS.length]
+          ctx.fillStyle = palette[idx % palette.length]
           ctx.textBaseline = 'middle'
           ctx.fillText(item.word, x + 5, y + h / 2)
           break
         }
       }
     })
-  }, [items])
+  }, [items, darkMode])
 
   return (
-    <div className="flex w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#080d1f]/80 p-3">
+    <div className="flex w-full items-center justify-center overflow-hidden rounded-xl border border-black/[0.06] bg-neutral-50 p-3 dark:border-white/[0.08] dark:bg-neutral-900/60">
       <canvas
         ref={canvasRef}
         className="h-auto max-h-[460px] w-full max-w-[760px]"

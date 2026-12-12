@@ -162,14 +162,14 @@ export interface BaseAnalysisResult {
 }
 
 export const CHART_PALETTE = [
-  '#3B82F6', // Blue
-  '#F59E0B', // Amber
-  '#10B981', // Emerald
-  '#8B5CF6', // Violet
-  '#F43F5E', // Rose
-  '#06B6D4', // Cyan
-  '#F97316', // Orange
-  '#6366F1', // Indigo
+  '#2C3E50', // Deep Slate Navy
+  '#52657A', // Muted Steel
+  '#738598', // Cool Pewter
+  '#94A3B8', // Soft Slate
+  '#475569', // Charcoal Slate
+  '#64748B', // Neutral Steel
+  '#8292A2', // Architectural Grey
+  '#374151', // Graphite
 ]
 
 const WEEKDAY_KO = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일']
@@ -647,7 +647,7 @@ export function analyzeWordsAndLaughs(
     const acc = laughAcc[p]
     return {
       user: p,
-      color: base.colorMap[p] ?? '#3B82F6',
+      color: base.colorMap[p] ?? '#334155',
       totalMsgs: acc.total,
       kCount: acc.k,
       hCount: acc.h,
@@ -764,7 +764,7 @@ export function analyzeReplySpeeds(
 
       return {
         user,
-        color: base.colorMap[user] ?? '#3B82F6',
+        color: base.colorMap[user] ?? '#334155',
         replyCount: list.length,
         avgSec,
         avgMin: Number((avgSec / 60).toFixed(2)),

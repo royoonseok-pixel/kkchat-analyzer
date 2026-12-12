@@ -13,33 +13,38 @@ from wordcloud import WordCloud
 
 st.set_page_config(
     page_title="카카오톡 대화 분석기",
-    page_icon="💬",
     layout="wide",
 )
 
-# 대시보드 카드 · KPI 메트릭 · 탭 스타일 보정
+# 에디토리얼 미니멀 대시보드 스타일 (과한 원색/그라데이션 배제, 정제된 모노톤·슬레이트 톤)
 st.markdown(
     "<style>"
-    'div[data-baseweb="tab-list"] { gap: 10px; border-bottom: 1px solid rgba(148, 163, 184, 0.22); padding-bottom: 4px; }'
-    'button[data-baseweb="tab"] { padding: 10px 20px !important; font-size: 1.02rem !important; font-weight: 600 !important; border-radius: 10px 10px 0 0 !important; }'
-    'div[data-testid="stMetric"] { padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(148, 163, 184, 0.26); border-top: 4px solid #3B82F6; background: linear-gradient(145deg, rgba(59, 130, 246, 0.07), rgba(148, 163, 184, 0.03)); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); }'
-    'div[data-testid="stMetricLabel"] p { font-weight: 600 !important; font-size: 0.92rem !important; }'
+    'div[data-baseweb="tab-list"] { gap: 8px; border-bottom: 1px solid rgba(120, 130, 145, 0.2); padding-bottom: 2px; }'
+    'button[data-baseweb="tab"] { padding: 10px 18px !important; font-size: 0.95rem !important; font-weight: 600 !important; letter-spacing: -0.01em; }'
+    'div[data-testid="stMetric"] { padding: 18px 20px; border-radius: 12px; border: 1px solid rgba(120, 130, 145, 0.22); background: rgba(148, 163, 184, 0.04); }'
+    'div[data-testid="stMetricLabel"] p { font-weight: 500 !important; font-size: 0.84rem !important; opacity: 0.75; letter-spacing: -0.01em; }'
+    'div[data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; letter-spacing: -0.025em; }'
     "</style>",
     unsafe_allow_html=True,
 )
 
 REQUIRED_COLUMNS = ["Date", "User", "Message"]
 WEEKDAY_KO = ["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"]
+
+# 저채도 슬레이트·네이비 에디토리얼 팔레트
 CHART_PALETTE = [
-    "#3B82F6",  # Blue
-    "#F59E0B",  # Amber
-    "#10B981",  # Emerald
-    "#8B5CF6",  # Violet
-    "#F43F5E",  # Rose
-    "#06B6D4",  # Cyan
-    "#F97316",  # Orange
-    "#6366F1",  # Indigo
+    "#2C3E50",  # Deep Slate Navy
+    "#546E7A",  # Muted Steel
+    "#78909C",  # Cool Pewter
+    "#90A4AE",  # Mist Slate
+    "#455A64",  # Charcoal Slate
+    "#607D8B",  # Desaturated Blue Grey
+    "#8D99AE",  # Neutral Cool Grey
+    "#37474F",  # Graphite
 ]
+ACCENT_NAVY = "#1E3A5F"
+BASE_SLATE = "#94A3B8"
+PRIMARY_SLATE = "#334155"
 
 # 카카오톡 시스템/미디어 메시지 제외 정규식
 SYSTEM_MSG_RE = re.compile(
@@ -519,17 +524,23 @@ def compute_reply_statistics(
 
 @st.cache_data
 def generate_wordcloud_png(word_freq: dict[str, int], font_path: str | None) -> bytes:
-    """단어 빈도 딕셔너리로부터 한글 워드클라우드 PNG 바이트를 생성합니다."""
+    """단어 빈도 딕셔너리로부터 정제된 모노톤·슬레이트 톤 한글 워드클라우드 PNG를 생성합니다."""
+    editorial_tones = ["#18181B", "#1E3A5F", "#334155", "#475569", "#64748B", "#71717A"]
+
+    def _editorial_color_func(word, *args, **kwargs):
+        idx = sum(ord(ch) for ch in str(word)) % len(editorial_tones)
+        return editorial_tones[idx]
+
     wc = WordCloud(
         font_path=font_path,
         width=1100,
         height=680,
-        background_color="white",
-        max_words=120,
-        colormap="viridis",
-        prefer_horizontal=0.92,
+        background_color="#FAFAFA",
+        max_words=110,
+        color_func=_editorial_color_func,
+        prefer_horizontal=0.94,
         relative_scaling=0.45,
-        margin=12,
+        margin=16,
         random_state=42,
     ).generate_from_frequencies(word_freq)
 
@@ -572,7 +583,7 @@ def style_bar_figure(fig, y_max: float, y_title: str, corner_radius: int = 8):
 def build_horizontal_word_chart(
     word_counts: list[tuple[str, int]],
     title: str,
-    bar_color: str = "#3B82F6",
+    bar_color: str = PRIMARY_SLATE,
     height: int = 420,
 ) -> go.Figure:
     """단어 빈도 리스트를 가로형 Plotly 막대그래프로 생성합니다."""
@@ -624,19 +635,19 @@ def build_horizontal_word_chart(
 # =========================================================
 with st.sidebar:
     st.markdown(
-        '<div style="padding: 14px 16px; border-radius: 14px; '
-        "background: linear-gradient(135deg, rgba(254, 229, 0, 0.28), rgba(59, 130, 246, 0.14)); "
-        'border: 1px solid rgba(245, 158, 11, 0.35); margin-bottom: 14px;">'
-        '<div style="font-size: 1.25rem; font-weight: 800; margin-bottom: 4px;">'
-        "💬 카카오톡 대화 분석기</div>"
-        '<div style="font-size: 0.86rem; opacity: 0.85; line-height: 1.45;">'
-        "대화 내보내기 CSV 파일을 업로드해 참여자 통계, 시간 패턴, 단어, 답장 속도를 한눈에 분석하세요."
+        '<div style="padding: 16px 18px; border-radius: 12px; '
+        "background: rgba(148, 163, 184, 0.06); "
+        'border: 1px solid rgba(120, 130, 145, 0.22); margin-bottom: 16px;">'
+        '<div style="font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px;">'
+        "카카오톡 대화 분석기</div>"
+        '<div style="font-size: 0.84rem; opacity: 0.75; line-height: 1.5;">'
+        "대화 내보내기 CSV 파일을 업로드해 참여자 통계, 시간 패턴, 주요 어휘, 답장 속도를 분석합니다."
         "</div></div>",
         unsafe_allow_html=True,
     )
 
     uploaded_file = st.file_uploader(
-        "📂 카카오톡 CSV 파일 업로드",
+        "CSV 파일 업로드",
         type=["csv"],
         help="Date, User, Message 칼럼이 포함된 카카오톡 대화 내보내기 CSV 파일을 선택하세요.",
     )
@@ -644,11 +655,11 @@ with st.sidebar:
     sidebar_info_slot = st.container()
 
     st.divider()
-    st.markdown("#### 📖 사용 방법 안내")
+    st.markdown("##### 사용 방법")
     st.markdown(
-        "1. 카카오톡 채팅방 우측 상단 메뉴(`≡`) → **대화 내용 내보내기(CSV)**로 파일을 저장합니다.\n"
-        "2. 위 **CSV 파일 업로드** 영역에 파일을 끌어다 놓거나 선택합니다.\n"
-        "3. 우측 메인 화면의 **4개 탭**(`📊 기본 통계` · `⏰ 시간 분석` · `🔤 단어 분석` · `⚡ 답장 속도`)을 전환하며 분석 결과를 확인합니다."
+        "1. 카카오톡 채팅방 메뉴에서 **대화 내용 내보내기(CSV)**로 파일을 저장합니다.\n"
+        "2. 위 업로드 영역에 CSV 파일을 끌어다 놓거나 선택합니다.\n"
+        "3. 우측 화면의 4개 분석 탭(`기본 통계` · `시간 분석` · `단어 분석` · `답장 속도`)을 전환하며 결과를 확인합니다."
     )
 
 # =========================================================
@@ -697,72 +708,71 @@ if uploaded_file is not None:
     daily_avg_msgs = len(df) / duration_days
     active_daily_avg = len(df) / active_days
 
-    # 사이드바에 업로드된 파일 기본 정보 표시 (메시지 수, 참여자 이름, 기간)
+    # 사이드바에 업로드된 파일 기본 정보 표시
     with sidebar_info_slot:
         st.divider()
-        st.markdown("#### 📌 업로드된 대화 정보")
+        st.markdown("##### 데이터 요약")
         participant_pills = (
             " ".join(
-                f'<span style="display:inline-block; padding:2px 9px; margin:2px 3px 2px 0; '
-                f"border-radius:999px; background:{color_map.get(p, '#3B82F6')}22; "
-                f"border:1px solid {color_map.get(p, '#3B82F6')}66; "
-                f'font-size:0.8rem; font-weight:600;">{html.escape(p)}</span>'
+                f'<span style="display:inline-block; padding:2px 9px; margin:2px 4px 2px 0; '
+                f"border-radius:6px; background:rgba(148, 163, 184, 0.12); "
+                f"border:1px solid rgba(120, 130, 145, 0.25); "
+                f'font-size:0.78rem; font-weight:500;">{html.escape(p)}</span>'
                 for p in participants
             )
             if participants
             else "없음"
         )
         st.markdown(
-            '<div style="padding: 12px 14px; border-radius: 12px; '
-            "background: rgba(148, 163, 184, 0.09); "
-            'border: 1px solid rgba(148, 163, 184, 0.25); font-size: 0.88rem; line-height: 1.65;">'
-            f"<div>📄 <b>파일</b>: {html.escape(uploaded_file.name)}</div>"
-            f"<div>💬 <b>메시지 수</b>: <b>{len(df):,}개</b></div>"
-            f"<div>🗓️ <b>대화 기간</b>: {html.escape(period_str)} ({duration_days:,}일)</div>"
-            f'<div style="margin-top: 6px;">👥 <b>참여자 ({len(participants)}명)</b>:<br>{participant_pills}</div>'
+            '<div style="padding: 12px 14px; border-radius: 10px; '
+            "background: rgba(148, 163, 184, 0.05); "
+            'border: 1px solid rgba(120, 130, 145, 0.2); font-size: 0.85rem; line-height: 1.7;">'
+            f"<div><span style='opacity:0.68;'>파일명</span> &nbsp;{html.escape(uploaded_file.name)}</div>"
+            f"<div><span style='opacity:0.68;'>메시지 수</span> &nbsp;<b>{len(df):,}개</b></div>"
+            f"<div><span style='opacity:0.68;'>분석 기간</span> &nbsp;{html.escape(period_str)} ({duration_days:,}일)</div>"
+            f'<div style="margin-top: 6px;"><span style="opacity:0.68;">참여자 ({len(participants)}명)</span><br>{participant_pills}</div>'
             "</div>",
             unsafe_allow_html=True,
         )
 
     tab_basic, tab_time, tab_word, tab_reply = st.tabs(
         [
-            "📊 기본 통계",
-            "⏰ 시간 분석",
-            "🔤 단어 분석",
-            "⚡ 답장 속도",
+            "기본 통계",
+            "시간 분석",
+            "단어 분석",
+            "답장 속도",
         ]
     )
 
     # =========================================================
-    # 탭 1. 📊 기본 통계 (대시보드 스타일)
+    # 탭 1. 기본 통계
     # =========================================================
     with tab_basic:
-        # 1) 핵심 KPI 메트릭 카드 (st.metric + st.columns 가로 배치)
         kpi_c1, kpi_c2, kpi_c3, kpi_c4 = st.columns(4)
         with kpi_c1:
             st.metric(
-                label="💬 전체 메시지 수",
+                label="전체 메시지 수",
                 value=f"{len(df):,}개",
                 delta=f"유효 대화 {total_valid_msgs:,}개",
                 delta_color="off",
             )
         with kpi_c2:
             st.metric(
-                label="🗓️ 대화 기간",
+                label="대화 기간",
                 value=f"{duration_days:,}일",
                 delta=period_str,
                 delta_color="off",
             )
         with kpi_c3:
             st.metric(
-                label="📆 일평균 메시지 수",
+                label="일평균 메시지 수",
                 value=f"{daily_avg_msgs:,.1f}개/일",
                 delta=f"대화일({active_days:,}일) 평균 {active_daily_avg:,.1f}개",
                 delta_color="off",
             )
         with kpi_c4:
             st.metric(
-                label="📏 평균 메시지 길이",
+                label="평균 메시지 길이",
                 value=f"{overall_avg_len:,.1f}자",
                 delta=f"참여자 {len(participants):,}명 · 총 {total_chars_all:,}자",
                 delta_color="off",
@@ -770,27 +780,20 @@ if uploaded_file is not None:
 
         if system_message_count > 0:
             st.caption(
-                f"※ 발신자가 비어 있는 시스템/삭제 메시지 {system_message_count:,}건은 참여자별 통계에서 제외되었습니다."
+                f"발신자가 비어 있는 시스템 및 삭제 메시지 {system_message_count:,}건은 참여자별 통계에서 제외되었습니다."
             )
 
-        # 2) 참여자별 통계 대시보드 카드 (색상 강조 & 가로 나란히 배치)
         if not stats_df.empty:
-            st.markdown("#### 👥 참여자별 프로필 카드")
-            rank_medals = ["🥇 1위", "🥈 2위", "🥉 3위"]
+            st.markdown("#### 참여자별 요약")
             cols_per_row = min(4, max(1, len(stats_df)))
 
             for start_idx in range(0, len(stats_df), cols_per_row):
                 chunk = stats_df.iloc[start_idx : start_idx + cols_per_row]
                 card_cols = st.columns(cols_per_row)
                 for col_offset, (_, row) in enumerate(chunk.iterrows()):
-                    rank_num = start_idx + col_offset
-                    rank_badge = (
-                        rank_medals[rank_num]
-                        if rank_num < len(rank_medals)
-                        else f"#{rank_num + 1}위"
-                    )
+                    rank_num = start_idx + col_offset + 1
                     u_name = str(row["User_clean"])
-                    accent = color_map.get(u_name, "#3B82F6")
+                    accent = color_map.get(u_name, PRIMARY_SLATE)
                     u_cnt = int(row["msg_count"])
                     u_pct = float(row["share_pct"])
                     u_chars = int(row["total_chars"])
@@ -800,36 +803,35 @@ if uploaded_file is not None:
 
                     with card_cols[col_offset]:
                         card_html = (
-                            f'<div style="border-radius: 14px; padding: 16px 18px; margin-bottom: 12px; '
-                            f"border: 1px solid rgba(148, 163, 184, 0.25); border-top: 5px solid {accent}; "
-                            f"background: linear-gradient(160deg, {accent}12, rgba(148, 163, 184, 0.03)); "
-                            f'box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);">'
-                            f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">'
-                            f'<span style="font-size:1.12rem; font-weight:800;">{html.escape(u_name)}</span>'
-                            f'<span style="padding:2px 9px; border-radius:999px; font-size:0.78rem; font-weight:700; '
-                            f'background:{accent}24; color:{accent}; border:1px solid {accent}55;">{rank_badge}</span>'
+                            f'<div style="border-radius: 12px; padding: 18px 18px; margin-bottom: 12px; '
+                            f"border: 1px solid rgba(120, 130, 145, 0.22); "
+                            f'background: rgba(148, 163, 184, 0.03);">'
+                            f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">'
+                            f'<span style="font-size:1.05rem; font-weight:700; letter-spacing:-0.01em;">{html.escape(u_name)}</span>'
+                            f'<span style="padding:2px 8px; border-radius:6px; font-size:0.75rem; font-weight:600; font-family:monospace; '
+                            f'background:rgba(148,163,184,0.14); opacity:0.8;">{rank_num:02d}</span>'
                             f"</div>"
-                            f'<div style="font-size:1.45rem; font-weight:800; color:{accent}; margin-bottom:4px;">'
-                            f'{u_cnt:,}개 <span style="font-size:0.88rem; font-weight:600; opacity:0.8;">({u_pct:.1f}%)</span>'
+                            f'<div style="font-size:1.4rem; font-weight:700; letter-spacing:-0.02em; font-variant-numeric:tabular-nums; margin-bottom:6px;">'
+                            f'{u_cnt:,}개 <span style="font-size:0.84rem; font-weight:500; opacity:0.65;">({u_pct:.1f}%)</span>'
                             f"</div>"
-                            f'<div style="width:100%; height:7px; border-radius:999px; background:rgba(148,163,184,0.2); margin-bottom:12px; overflow:hidden;">'
+                            f'<div style="width:100%; height:4px; border-radius:999px; background:rgba(148,163,184,0.18); margin-bottom:14px; overflow:hidden;">'
                             f'<div style="width:{min(100.0, u_pct):.1f}%; height:100%; border-radius:999px; background:{accent};"></div>'
                             f"</div>"
-                            f'<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.84rem; line-height:1.45;">'
-                            f'<div style="padding:7px 9px; border-radius:8px; background:rgba(148,163,184,0.08);">'
-                            f'<div style="opacity:0.72;">총 글자수</div><div style="font-weight:700;">{u_chars:,}자</div></div>'
-                            f'<div style="padding:7px 9px; border-radius:8px; background:rgba(148,163,184,0.08);">'
-                            f'<div style="opacity:0.72;">평균 길이</div><div style="font-weight:700;">{u_avg:,.1f}자</div></div>'
-                            f'<div style="padding:7px 9px; border-radius:8px; background:rgba(148,163,184,0.08);">'
-                            f'<div style="opacity:0.72;">일평균 대화</div><div style="font-weight:700;">{u_daily:,.1f}개/일</div></div>'
-                            f'<div style="padding:7px 9px; border-radius:8px; background:rgba(148,163,184,0.08);">'
-                            f'<div style="opacity:0.72;">최장 메시지</div><div style="font-weight:700;">{u_max:,}자</div></div>'
+                            f'<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.82rem; line-height:1.45;">'
+                            f'<div style="padding:8px 10px; border-radius:8px; background:rgba(148,163,184,0.06);">'
+                            f'<div style="opacity:0.65;">총 글자수</div><div style="font-weight:600; font-variant-numeric:tabular-nums;">{u_chars:,}자</div></div>'
+                            f'<div style="padding:8px 10px; border-radius:8px; background:rgba(148,163,184,0.06);">'
+                            f'<div style="opacity:0.65;">평균 길이</div><div style="font-weight:600; font-variant-numeric:tabular-nums;">{u_avg:,.1f}자</div></div>'
+                            f'<div style="padding:8px 10px; border-radius:8px; background:rgba(148,163,184,0.06);">'
+                            f'<div style="opacity:0.65;">일평균 대화</div><div style="font-weight:600; font-variant-numeric:tabular-nums;">{u_daily:,.1f}개/일</div></div>'
+                            f'<div style="padding:8px 10px; border-radius:8px; background:rgba(148,163,184,0.06);">'
+                            f'<div style="opacity:0.65;">최장 메시지</div><div style="font-weight:600; font-variant-numeric:tabular-nums;">{u_max:,}자</div></div>'
                             f"</div></div>"
                         )
                         st.markdown(card_html, unsafe_allow_html=True)
 
             st.divider()
-            st.markdown("#### 📈 참여자별 비교 차트")
+            st.markdown("#### 참여자별 비교 차트")
 
             msg_chart_df = stats_df.copy()
             msg_chart_df["label"] = msg_chart_df.apply(
@@ -908,7 +910,7 @@ if uploaded_file is not None:
                 fig_avg.add_hline(
                     y=overall_avg_len,
                     line_dash="dot",
-                    line_color="rgba(148, 163, 184, 0.8)",
+                    line_color="rgba(120, 130, 145, 0.7)",
                     annotation_text=f"전체 평균 {overall_avg_len:.1f}자",
                     annotation_position="top right",
                 )
@@ -916,70 +918,69 @@ if uploaded_file is not None:
 
             if longest_info is not None:
                 st.divider()
-                st.markdown("#### 🏆 가장 긴 메시지 기록")
+                st.markdown("#### 가장 긴 메시지 기록")
                 with st.container(border=True):
                     l_col1, l_col2, l_col3 = st.columns(3)
                     with l_col1:
-                        st.metric("👤 보낸 사람", longest_info["user"])
+                        st.metric("보낸 사람", longest_info["user"])
                     with l_col2:
-                        st.metric("📏 메시지 길이", f"{longest_info['length']:,}자")
+                        st.metric("메시지 길이", f"{longest_info['length']:,}자")
                     with l_col3:
-                        st.metric("🕒 보낸 일시", longest_info["date"])
+                        st.metric("보낸 일시", longest_info["date"])
 
-                    st.markdown("**메시지 내용**")
+                    st.markdown("**메시지 원문**")
                     escaped_msg = html.escape(longest_info["message"])
                     st.markdown(
                         f'<div style="max-height: 300px; overflow-y: auto; padding: 14px 16px; '
-                        f'border-radius: 8px; background: rgba(148, 163, 184, 0.1); '
-                        f'border: 1px solid rgba(148, 163, 184, 0.25); '
+                        f'border-radius: 8px; background: rgba(148, 163, 184, 0.07); '
+                        f'border: 1px solid rgba(120, 130, 145, 0.22); '
                         f'white-space: pre-wrap; word-break: break-word; '
-                        f'font-family: monospace; font-size: 0.9rem; line-height: 1.55;">'
+                        f'font-family: monospace; font-size: 0.88rem; line-height: 1.55;">'
                         f"{escaped_msg}</div>",
                         unsafe_allow_html=True,
                     )
 
         st.divider()
-        with st.expander("📋 원본 데이터 미리보기 (처음 10개 행)", expanded=True):
+        with st.expander("원본 데이터 미리보기 (처음 10개 행)", expanded=True):
             preview_df = df.head(10).fillna("")
             st.dataframe(preview_df, hide_index=False, width="stretch")
 
     # =========================================================
-    # 탭 2. ⏰ 시간 분석
+    # 탭 2. 시간 분석
     # =========================================================
     with tab_time:
-        st.markdown("### ⏰ 시간대별 · 요일별 · 월별 대화 분석")
+        st.markdown("### 시간대별 · 요일별 · 월별 대화 분석")
         if time_summary is not None:
             st.caption(
-                f"🗓️ 분석 기간: {time_summary['start_date']} ~ {time_summary['end_date']} "
+                f"분석 기간: {time_summary['start_date']} ~ {time_summary['end_date']} "
                 f"(유효 날짜 메시지 {time_summary['analyzed_count']:,}개 기준)"
             )
 
-            with st.container(border=True):
-                t_col1, t_col2, t_col3 = st.columns(3)
-                with t_col1:
-                    st.metric(
-                        label="🔥 대화가 가장 활발한 시간대",
-                        value=f"{time_summary['peak_hour_label']} ({time_summary['peak_hour_range']})",
-                        delta=f"{time_summary['peak_hour_count']:,}개 ({time_summary['peak_hour_pct']:.1f}%)",
-                        delta_color="off",
-                    )
-                with t_col2:
-                    st.metric(
-                        label="📅 대화가 가장 활발한 요일",
-                        value=time_summary["peak_weekday"],
-                        delta=f"{time_summary['peak_weekday_count']:,}개 ({time_summary['peak_weekday_pct']:.1f}%)",
-                        delta_color="off",
-                    )
-                with t_col3:
-                    st.metric(
-                        label="📈 대화가 가장 활발했던 달",
-                        value=time_summary["peak_month_ko"],
-                        delta=f"{time_summary['peak_month_count']:,}개",
-                        delta_color="off",
-                    )
+            t_col1, t_col2, t_col3 = st.columns(3)
+            with t_col1:
+                st.metric(
+                    label="대화가 가장 활발한 시간대",
+                    value=f"{time_summary['peak_hour_label']} ({time_summary['peak_hour_range']})",
+                    delta=f"{time_summary['peak_hour_count']:,}개 ({time_summary['peak_hour_pct']:.1f}%)",
+                    delta_color="off",
+                )
+            with t_col2:
+                st.metric(
+                    label="대화가 가장 활발한 요일",
+                    value=time_summary["peak_weekday"],
+                    delta=f"{time_summary['peak_weekday_count']:,}개 ({time_summary['peak_weekday_pct']:.1f}%)",
+                    delta_color="off",
+                )
+            with t_col3:
+                st.metric(
+                    label="대화가 가장 활발했던 달",
+                    value=time_summary["peak_month_ko"],
+                    delta=f"{time_summary['peak_month_count']:,}개",
+                    delta_color="off",
+                )
 
             hourly_colors = [
-                "#F59E0B" if t == "최다 시간대" else "#3B82F6"
+                ACCENT_NAVY if t == "최다 시간대" else BASE_SLATE
                 for t in hourly_df["bar_type"]
             ]
             hourly_labels = [
@@ -1001,12 +1002,12 @@ if uploaded_file is not None:
                     ),
                 )
             )
-            fig_hourly.update_layout(title="🕒 시간대별 메시지 분포 (0시 ~ 23시)")
+            fig_hourly.update_layout(title="시간대별 메시지 분포 (0시 ~ 23시)")
             fig_hourly = style_bar_figure(
                 fig_hourly,
                 y_max=float(hourly_df["msg_count"].max()),
                 y_title="메시지 개수 (개)",
-                corner_radius=6,
+                corner_radius=5,
             )
             st.plotly_chart(fig_hourly, width="stretch", key="chart_hourly")
 
@@ -1014,7 +1015,7 @@ if uploaded_file is not None:
 
             with w_col:
                 weekday_colors = [
-                    "#F59E0B" if t == "최다 요일" else "#10B981"
+                    ACCENT_NAVY if t == "최다 요일" else BASE_SLATE
                     for t in weekday_df["bar_type"]
                 ]
                 weekday_labels = [
@@ -1037,12 +1038,12 @@ if uploaded_file is not None:
                         ),
                     )
                 )
-                fig_weekday.update_layout(title="📆 요일별 메시지 분포 (월 ~ 일)")
+                fig_weekday.update_layout(title="요일별 메시지 분포 (월 ~ 일)")
                 fig_weekday = style_bar_figure(
                     fig_weekday,
                     y_max=float(weekday_df["msg_count"].max()) * 1.06,
                     y_title="메시지 개수 (개)",
-                    corner_radius=8,
+                    corner_radius=6,
                 )
                 st.plotly_chart(fig_weekday, width="stretch", key="chart_weekday")
 
@@ -1054,14 +1055,14 @@ if uploaded_file is not None:
                         y=monthly_df["msg_count"],
                         mode="lines+markers",
                         name="월별 메시지",
-                        line=dict(color="#8B5CF6", width=3, shape="spline", smoothing=0.5),
+                        line=dict(color=PRIMARY_SLATE, width=2.4, shape="spline", smoothing=0.5),
                         marker=dict(
-                            size=7,
-                            color="#8B5CF6",
+                            size=6,
+                            color=PRIMARY_SLATE,
                             line=dict(width=1.5, color="#FFFFFF"),
                         ),
                         fill="tozeroy",
-                        fillcolor="rgba(139, 92, 246, 0.12)",
+                        fillcolor="rgba(51, 65, 85, 0.08)",
                         customdata=monthly_df[["month_ko", "share_pct"]],
                         hovertemplate=(
                             "<b>%{customdata[0]}</b><br>"
@@ -1080,11 +1081,11 @@ if uploaded_file is not None:
                         mode="markers+text",
                         name="최다 대화 월",
                         marker=dict(
-                            size=12,
-                            color="#F59E0B",
+                            size=10,
+                            color=ACCENT_NAVY,
                             line=dict(width=2, color="#FFFFFF"),
                         ),
-                        text=[f"최다 {int(peak_m_row['msg_count']):,}개"],
+                        text=[f"최고 {int(peak_m_row['msg_count']):,}개"],
                         textposition="top center",
                         hoverinfo="skip",
                     )
@@ -1092,7 +1093,7 @@ if uploaded_file is not None:
 
                 y_max_month = float(monthly_df["msg_count"].max())
                 fig_monthly.update_layout(
-                    title="📈 월별 메시지 추이",
+                    title="월별 메시지 추이",
                     showlegend=False,
                     hovermode="x",
                     plot_bgcolor="rgba(0,0,0,0)",
@@ -1110,7 +1111,7 @@ if uploaded_file is not None:
                         title="메시지 개수 (개)",
                         range=[0, y_max_month * 1.18 if y_max_month > 0 else 10],
                         showgrid=True,
-                        gridcolor="rgba(148, 163, 184, 0.2)",
+                        gridcolor="rgba(148, 163, 184, 0.18)",
                         gridwidth=1,
                         zeroline=False,
                     ),
@@ -1119,20 +1120,20 @@ if uploaded_file is not None:
                 st.plotly_chart(fig_monthly, width="stretch", key="chart_monthly")
 
             day_pattern_desc = (
-                f"평일(월~금) 대화가 전체의 **{time_summary['weekday_pct']:.1f}%**로 주말(**{time_summary['weekend_pct']:.1f}%**)보다 훨씬 높으며, "
-                f"요일당 평균 대화량도 평일이 주말의 약 **{time_summary['weekday_vs_weekend_daily_ratio']:.1f}배**에 달하는 전형적인 **평일 일과 중심 대화방**입니다."
+                f"평일(월~금) 대화가 전체의 **{time_summary['weekday_pct']:.1f}%**로 주말(**{time_summary['weekend_pct']:.1f}%**)보다 높으며, "
+                f"요일당 평균 대화량도 평일이 주말의 약 **{time_summary['weekday_vs_weekend_daily_ratio']:.1f}배**인 **평일 일과 중심 대화방**입니다."
                 if time_summary["weekday_vs_weekend_daily_ratio"] >= 1.3
                 else f"평일(**{time_summary['weekday_pct']:.1f}%**)과 주말(**{time_summary['weekend_pct']:.1f}%**)에 고르게 대화가 이어지는 패턴입니다."
             )
             with st.container(border=True):
-                st.markdown("#### 💡 시간대별 차트 해석 요약")
+                st.markdown("#### 시간대별 패턴 해석")
                 st.markdown(
                     f"- **시간대 패턴**: 일과 시간대(09~17시)에 전체 대화의 **{time_summary['worktime_pct']:.1f}%**가 집중되어 있습니다. "
                     f"구간별로는 **오후(12~17시) {time_summary['afternoon_pct']:.1f}%**, **오전(06~11시) {time_summary['morning_pct']:.1f}%**, "
                     f"**저녁·밤(18~23시) {time_summary['evening_pct']:.1f}%**, **새벽(00~05시) {time_summary['dawn_pct']:.1f}%** 순이며, "
-                    f"**{time_summary['peak_hour_label']}**에 대화가 가장 활발하고 **{time_summary['quiet_hour_label']}**({time_summary['quiet_hour_count']:,}개)에 가장 조용합니다.\n"
+                    f"**{time_summary['peak_hour_label']}**에 대화가 가장 활발하고 **{time_summary['quiet_hour_label']}**({time_summary['quiet_hour_count']:,}개)에 가장 한산합니다.\n"
                     f"- **요일 패턴**: {day_pattern_desc} 가장 활발한 요일은 **{time_summary['peak_weekday']}**({time_summary['peak_weekday_count']:,}개), "
-                    f"가장 한산한 요일은 **{time_summary['quiet_weekday']}**({time_summary['quiet_weekday_count']:,}개)입니다.\n"
+                    f"가장 적은 요일은 **{time_summary['quiet_weekday']}**({time_summary['quiet_weekday_count']:,}개)입니다.\n"
                     f"- **월별 추이**: 총 **{time_summary['total_months']}개월** 동안 월평균 약 **{time_summary['monthly_avg']:,}개**의 메시지를 주고받았으며, "
                     f"**{time_summary['peak_month_ko']}**에 **{time_summary['peak_month_count']:,}개**로 최고치를 기록했습니다."
                 )
@@ -1140,12 +1141,12 @@ if uploaded_file is not None:
             st.warning("Date 칼럼에서 유효한 날짜/시간 데이터를 파싱할 수 없습니다.")
 
     # =========================================================
-    # 탭 3. 🔤 단어 분석
+    # 탭 3. 단어 분석
     # =========================================================
     with tab_word:
-        st.markdown("### 🔤 자주 쓰는 단어 & 워드클라우드 분석")
+        st.markdown("### 자주 쓰는 단어 · 워드클라우드 분석")
         st.caption(
-            "🧹 제외 기준 적용 완료: 1글자 단어 · 시스템/미디어 메시지(사진, 이모티콘, 동영상, 보이스톡 등) · URL 링크 · 숫자만 있는 메시지(통화 시간 등)"
+            "제외 기준: 1글자 단어 · 시스템/미디어 메시지(사진, 이모티콘, 동영상, 보이스톡 등) · URL 링크 · 숫자만 있는 메시지(통화 시간 등)"
         )
 
         exclude_laugh_jamo = st.checkbox(
@@ -1175,14 +1176,14 @@ if uploaded_file is not None:
                 top20_items = list(top_overall_dict.items())[:20]
                 fig_top20 = build_horizontal_word_chart(
                     top20_items,
-                    title="🏆 전체 메시지 자주 쓰는 단어 TOP 20",
-                    bar_color="#3B82F6",
+                    title="전체 메시지 자주 쓰는 단어 TOP 20",
+                    bar_color=PRIMARY_SLATE,
                     height=580,
                 )
                 st.plotly_chart(fig_top20, width="stretch", key="chart_word_top20")
 
             with wc_right:
-                st.markdown("##### ☁️ 전체 대화 워드클라우드")
+                st.markdown("##### 전체 대화 워드클라우드")
                 try:
                     wc_png = generate_wordcloud_png(top_overall_dict, font_path)
                     st.image(wc_png, width="stretch")
@@ -1191,7 +1192,7 @@ if uploaded_file is not None:
 
             st.divider()
 
-            st.markdown("#### 👤 참여자별 자주 쓰는 단어 TOP 10")
+            st.markdown("#### 참여자별 자주 쓰는 단어 TOP 10")
             active_word_users = [u for u in participants if user_top10.get(u)]
             if len(active_word_users) > 6:
                 selected_users = st.multiselect(
@@ -1209,8 +1210,8 @@ if uploaded_file is not None:
                         u_words = user_top10[user]
                         fig_u = build_horizontal_word_chart(
                             u_words,
-                            title=f"💬 {user}님의 자주 쓰는 단어 TOP 10",
-                            bar_color=color_map.get(user, "#3B82F6"),
+                            title=f"{user} 자주 쓰는 단어 TOP 10",
+                            bar_color=color_map.get(user, PRIMARY_SLATE),
                             height=380,
                         )
                         st.plotly_chart(
@@ -1223,7 +1224,7 @@ if uploaded_file is not None:
 
         if not laugh_df.empty:
             st.divider()
-            st.markdown("#### 😄 'ㅋ' vs 'ㅎ' 포함 메시지 횟수 비교")
+            st.markdown("#### 'ㅋ' · 'ㅎ' 포함 메시지 빈도 비교")
 
             total_k_msgs = int(laugh_df["k_count"].sum())
             total_h_msgs = int(laugh_df["h_count"].sum())
@@ -1232,19 +1233,19 @@ if uploaded_file is not None:
 
             lk_col1, lk_col2, lk_col3, lk_col4 = st.columns(4)
             with lk_col1:
-                st.metric("🤣 전체 'ㅋ' 포함 메시지", f"{total_k_msgs:,}회")
+                st.metric("전체 'ㅋ' 포함 메시지", f"{total_k_msgs:,}회")
             with lk_col2:
                 st.metric(
-                    "👑 'ㅋ' 최다 사용자",
+                    "'ㅋ' 최다 사용자",
                     str(top_k_row["User_clean"]) if top_k_row["k_count"] > 0 else "-",
                     delta=f"{int(top_k_row['k_count']):,}회 ({top_k_row['k_pct']:.1f}%)",
                     delta_color="off",
                 )
             with lk_col3:
-                st.metric("😊 전체 'ㅎ' 포함 메시지", f"{total_h_msgs:,}회")
+                st.metric("전체 'ㅎ' 포함 메시지", f"{total_h_msgs:,}회")
             with lk_col4:
                 st.metric(
-                    "👑 'ㅎ' 최다 사용자",
+                    "'ㅎ' 최다 사용자",
                     str(top_h_row["User_clean"]) if top_h_row["h_count"] > 0 else "-",
                     delta=f"{int(top_h_row['h_count']):,}회 ({top_h_row['h_pct']:.1f}%)",
                     delta_color="off",
@@ -1265,7 +1266,7 @@ if uploaded_file is not None:
                     color_discrete_map=color_map,
                     text="label",
                     custom_data=["k_pct", "total_msgs"],
-                    title="'ㅋ' 포함된 메시지 횟수 비교 (ㅋㅋ, ㅋㅋㅋ 등)",
+                    title="'ㅋ' 포함 메시지 횟수 비교",
                 )
                 fig_k.update_traces(
                     hovertemplate=(
@@ -1295,7 +1296,7 @@ if uploaded_file is not None:
                     color_discrete_map=color_map,
                     text="label",
                     custom_data=["h_pct", "total_msgs"],
-                    title="'ㅎ' 포함된 메시지 횟수 비교 (ㅎ, ㅎㅎ 등)",
+                    title="'ㅎ' 포함 메시지 횟수 비교",
                 )
                 fig_h.update_traces(
                     hovertemplate=(
@@ -1313,18 +1314,18 @@ if uploaded_file is not None:
                 st.plotly_chart(fig_h, width="stretch", key="chart_laugh_h")
 
     # =========================================================
-    # 탭 4. ⚡ 답장 속도
+    # 탭 4. 답장 속도
     # =========================================================
     with tab_reply:
-        st.markdown("### ⚡ 답장 속도 & 읽씹(미답장 지연) 분석")
+        st.markdown("### 답장 속도 · 미답장 지연 분석")
         st.caption(
-            "⏱️ 계산 기준: 같은 사람의 연속 메시지는 제외하고, 6시간 이상 대화 공백은 '새로운 대화 시작'으로 간주하여 답장 시간 계산에서 제외합니다."
+            "계산 기준: 같은 사람의 연속 메시지는 제외하고, 6시간 이상 대화 공백은 '새로운 대화 시작'으로 간주하여 답장 시간 계산에서 제외합니다."
         )
 
         has_bot_account = any(u.endswith("봇") for u in participants)
         if has_bot_account:
             exclude_bots_opt = st.checkbox(
-                "🤖 자동 응답 봇 계정(뉴스봇 등) 답장 속도 분석에서 제외",
+                "자동 응답 봇 계정(뉴스봇 등) 답장 속도 분석에서 제외",
                 value=True,
             )
         else:
@@ -1347,7 +1348,7 @@ if uploaded_file is not None:
             sel_col, _ = st.columns([1, 2])
             with sel_col:
                 selected_me = st.selectbox(
-                    "🙋 기준 참여자('나') 선택",
+                    "기준 참여자('나') 선택",
                     options=default_me_options,
                     help="선택한 참여자가 상대방 메시지 이후 답장하는 데 걸린 평균 시간을 확인합니다.",
                 )
@@ -1358,26 +1359,26 @@ if uploaded_file is not None:
             me_events = reply_events[reply_events["User_clean"] == selected_me]
 
             with st.container(border=True):
-                st.markdown(f"#### 🎯 **{html.escape(selected_me)}**님의 답장 속도 요약")
+                st.markdown(f"#### {html.escape(selected_me)} 답장 속도 요약")
                 me_c1, me_c2, me_c3, me_c4 = st.columns(4)
                 with me_c1:
                     st.metric(
-                        "⏱️ 상대 메시지 후 평균 답장 시간",
+                        "상대 메시지 후 평균 답장 시간",
                         str(me_row["avg_label"]),
                     )
                 with me_c2:
                     st.metric(
-                        "⚡ 평소 체감(중앙값) 답장 시간",
+                        "평소 체감(중앙값) 답장 시간",
                         str(me_row["median_label"]),
                     )
                 with me_c3:
                     st.metric(
-                        "💬 총 유효 답장 횟수",
+                        "총 유효 답장 횟수",
                         f"{int(me_row['reply_count']):,}회",
                     )
                 with me_c4:
                     st.metric(
-                        "🙈 1시간 이상 미답장(읽씹)",
+                        "1시간 이상 지연 답장(읽씹)",
                         f"{int(me_row['over_1h_count']):,}회 ({me_row['over_1h_pct']:.1f}%)",
                     )
 
@@ -1394,7 +1395,7 @@ if uploaded_file is not None:
                         f"**{html.escape(str(r['prev_user']))}** 메시지 후 평균 `{format_duration_ko(r['avg_s'])}` ({int(r['cnt']):,}회)"
                         for _, r in by_partner.iterrows()
                     ]
-                    st.caption("상대방별 내 평균 답장 속도: " + " · ".join(partner_parts))
+                    st.caption("상대방별 평균 답장 속도: " + " · ".join(partner_parts))
 
             rs_left, rs_right = st.columns(2)
 
@@ -1408,7 +1409,7 @@ if uploaded_file is not None:
                     color_discrete_map=color_map,
                     text="avg_label",
                     custom_data=["avg_label", "median_label", "reply_count"],
-                    title="⏱️ 참여자별 평균 답장 시간 비교 (낮을수록 빠름)",
+                    title="참여자별 평균 답장 시간 비교 (낮을수록 빠름)",
                 )
                 fig_speed.update_traces(
                     hovertemplate=(
@@ -1442,12 +1443,12 @@ if uploaded_file is not None:
                     color_discrete_map=color_map,
                     text="ignore_label",
                     custom_data=["over_1h_pct", "reply_count"],
-                    title="🙈 1시간 이상 읽고 답장하지 않은 횟수 (읽씹 카운트)",
+                    title="1시간 이상 읽고 답장하지 않은 횟수",
                 )
                 fig_ignore.update_traces(
                     hovertemplate=(
                         "<b>%{x}</b><br>"
-                        "1시간~6시간 지연 답장(읽씹): %{y:,}회<br>"
+                        "1시간~6시간 지연 답장: %{y:,}회<br>"
                         "본인 답장 중 비율: %{customdata[0]:.1f}% (총 %{customdata[1]:,}회)"
                         "<extra></extra>"
                     )
@@ -1465,8 +1466,8 @@ if uploaded_file is not None:
                     "평균 답장 시간": user_reply_stats["avg_label"],
                     "중앙값 답장 시간": user_reply_stats["median_label"],
                     "유효 답장 횟수": user_reply_stats["reply_count"],
-                    "1시간 이상 지연(읽씹) 횟수": user_reply_stats["over_1h_count"],
-                    "읽씹 비율(%)": user_reply_stats["over_1h_pct"],
+                    "1시간 이상 지연 횟수": user_reply_stats["over_1h_count"],
+                    "지연 비율(%)": user_reply_stats["over_1h_pct"],
                 }
             )
             st.dataframe(
@@ -1475,8 +1476,8 @@ if uploaded_file is not None:
                 width="stretch",
                 column_config={
                     "유효 답장 횟수": st.column_config.NumberColumn(format="%d회"),
-                    "1시간 이상 지연(읽씹) 횟수": st.column_config.NumberColumn(format="%d회"),
-                    "읽씹 비율(%)": st.column_config.ProgressColumn(
+                    "1시간 이상 지연 횟수": st.column_config.NumberColumn(format="%d회"),
+                    "지연 비율(%)": st.column_config.ProgressColumn(
                         format="%.1f%%",
                         min_value=0,
                         max_value=max(
@@ -1487,7 +1488,7 @@ if uploaded_file is not None:
             )
 
             st.divider()
-            st.markdown("#### 🚀 가장 빠른 답장 TOP 5")
+            st.markdown("#### 가장 빠른 답장 TOP 5")
             exclude_zero_sec = st.checkbox(
                 "0초(같은 초 내 동시 전송) 제외하고 1초 이상 답장만 보기",
                 value=True,
@@ -1525,4 +1526,4 @@ if uploaded_file is not None:
         else:
             st.warning("조건을 만족하는 답장 기록을 계산할 수 없습니다.")
 else:
-    st.info("👈 왼쪽 사이드바에서 분석할 카카오톡 대화 CSV 파일을 업로드해 주세요.")
+    st.info("왼쪽 사이드바에서 분석할 카카오톡 대화 CSV 파일을 업로드해 주세요.")
